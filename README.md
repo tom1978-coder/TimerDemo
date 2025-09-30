@@ -15,7 +15,6 @@ A Blazor WebAssembly demo showcasing a lightweight hierarchical task timing & pr
 |------|-------|---------|
 | Breakfast.razor | / | Full orchestration demo with cancellation + nested timers |
 | BasicTimer.razor | /timer | Minimal example with three weighted tasks |
-| Components (implied) | N/A | TaskReport + TaskTimer utilities |
 
 ## Core Concepts
 
@@ -68,19 +67,11 @@ Parallel.ForEachAsync is used for toast & bacon slices. In WebAssembly:
   - Hosted in a secure cross-origin-isolated context (COOP/COEP headers)
 If threading is not enabled, logic still functions—just without true parallel speedup.
 
-## Build & Run
+## Build
 
 Prerequisites:
 - .NET 8 SDK
 - Modern browser (Chromium, Firefox, Edge)
-
-Run:
-
-````````
-
-Browse to:
-
-````````
 
 ## Extending
 
@@ -92,30 +83,9 @@ Browse to:
 | UI customization | Modify TaskReport rendering (e.g., color-code statuses) |
 | Real workloads | Replace SimulateDelay with I/O or compute operations |
 
-### Suggested Enhancements
-- Expose overall percent directly (computed from timers)
-- Provide cancellation propagation helper wrapper
-- Add pause/resume semantics (currently Stop/Restart only)
-- Convert magic numbers to configuration objects
-- Wrap Parallel.ForEachAsync in abstraction for testability
-
 ## Error vs Expiration
 - MaxDurationInSeconds → Task ran too long (treated as failure condition / “burnt”)
 - ExpirationInSeconds → Task completed (or not) but exceeded freshness window (“cold”)
-
-## Safety & Cleanup
-Current TODO: Resource cleanup after cancellation (dispose timers / partial tasks). Consider adding a TaskManager.DisposeAll() pattern.
-
-## Folder Structure (High-Level)
-
-````````
-
-## Quick Start (Minimal Pattern)
-
-````````
-
-## License
-Add a license file if distributing externally.
 
 ## Summary
 TimerDemo illustrates structured, cancellable, hierarchical task timing inside a Blazor WebAssembly UI, providing an educational pattern for progress reporting, task composition, and lifecycle signaling.
