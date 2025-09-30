@@ -1,0 +1,71 @@
+﻿@page "/Timer"
+
+@using TimerDemo.Components
+
+<PageTitle>Task Timer Demo</PageTitle>
+
+<button @onclick="RunDemo">Run Demo</button>
+
+<h4 />
+
+<br />
+
+<TaskReport @ref="_taskReport"  />
+
+@code {
+
+    TaskReport? _taskReport;
+
+    protected override void OnInitialized()
+    {
+
+    }
+
+    private async Task RunDemo()
+    {
+        _taskReport!.StartPrimaryTask("Demo");
+
+        var tasks = new[]
+        {
+            Task1(),
+            Task2(),
+            Task3()
+        };
+
+        await Task.WhenAll(tasks);
+
+        _taskReport!.CompletePrimaryTask();
+    }
+
+    private async Task Task1()
+    {
+        var taskTimer = _taskReport!.RegisterSubTask("Task1", percentOfWork: 20);
+        taskTimer.Start();
+
+        await Task.Delay(1000); // Simulate async work
+
+        taskTimer.Complete();
+    }
+
+    private async Task Task2()
+    {
+        var taskTimer = _taskReport!.RegisterSubTask("Task2", percentOfWork: 50);
+        taskTimer.Start();
+
+        await Task.Delay(5000); // Simulate async work
+
+        taskTimer.Complete();
+
+    }
+
+    private async Task Task3()
+    {
+        var taskTimer = _taskReport!.RegisterSubTask("Task3", percentOfWork: 30);
+        taskTimer.Start();
+
+        await Task.Delay(3000); // Simulate async work
+
+        taskTimer.Complete();
+    }
+
+}

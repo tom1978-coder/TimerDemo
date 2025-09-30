@@ -1,0 +1,259 @@
+﻿@using System.Threading.Tasks
+@using TimerDemo.Utility;
+@using static TimerDemo.Utility.TaskEventArgs
+
+@if (_results != null && _primaryTask != null)
+{
+    var progressStyle = $"width: {_percentComplete}%;";
+
+    <h3>Total Duration: @_primaryTask.GetElapsedTime()</h3>
+
+    <div class="mt-4 mb-4">
+        <div class="row">
+            <div class="col-4">
+                <div class="progress" style="height:2rem;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" aria-valuenow="@_percentComplete" aria-valuemin="0" aria-valuemax="100" style="@progressStyle">
+                        <label style="font-size:1.2rem">@_percentComplete%</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="fa-ul ms-0">
+        @foreach (var result in _results)
+        {
+            var icon = "";
+            var color = "";
+
+
+            switch (result.TaskTimerStatus)
+            {
+                case TaskEventArgs.TaskTimerStatus.Started:
+                    icon = "fa fa-clock";
+                    color = "text-success";
+                    break;
+                case TaskEventArgs.TaskTimerStatus.Completed:
+                    icon = "fa fa-check fa-bold";
+                    color = "text-dark";
+                    break;
+                case TaskEventArgs.TaskTimerStatus.Expired:
+                    icon = "fa fa-exclamation-triangle";
+                    color = "text-primary";
+                    break;
+                case TaskEventArgs.TaskTimerStatus.Error:
+                    icon = "fa fa-exclamation-triangle";
+                    color = "text-danger";
+                    break;
+                case TaskEventArgs.TaskTimerStatus.Stopped:
+                    icon = "fa fa-circle-stop";
+                    color = "text-dark";
+                    break;
+                case TaskEventArgs.TaskTimerStatus.Alert:
+                    icon = "fa fa-bomb";
+                    color = "text-danger";
+                    break;
+                case TaskEventArgs.TaskTimerStatus.Cancelled:
+                    icon = "fa fa-solid fa-ban";
+                    color = "text-dark";
+                    break;
+                case TaskEventArgs.TaskTimerStatus.Info:
+                    icon = "fa fa-solid fa-circle-info";
+                    color = "text-secondary";
+                    break;
+                default:
+                    break;
+            }
+
+            var boldText = !result.IsSubTask 
+                && result.TaskTimerStatus != TaskEventArgs.TaskTimerStatus.Cancelled
+                && result.TaskTimerStatus != TaskEventArgs.TaskTimerStatus.Info;
+
+            <li>
+
+                <span>@result.Timestamp :</span>
+                <span class="@icon @color pe-2"></span>
+
+                @if (boldText)
+                {
+                    <strong class="@color">@result.Message</strong>
+                } 
+                else 
+                {
+                    <span class="@color">@result.Message</span>
+                }
+
+                @if (result.TaskTimerStatus == TaskEventArgs.TaskTimerStatus.Completed)
+                {
+                    <span class="ps-2 pe-2 fa fa-arrow-right"></span>
+                    <em>Duration: @result.TimeElapsed</em>
+                }
+
+                @if (result.TaskTimerStatus == TaskEventArgs.TaskTimerStatus.Expired)
+                {
+                    <span class="ps-2 pe-2 fa fa-arrow-right"></span>
+                    <em>Sitting past: @result.TimeElapsed</em>
+                }
+
+                @if (result.TaskTimerStatus == TaskEventArgs.TaskTimerStatus.Error)
+                {
+                    <span class="ps-2 pe-2 fa fa-arrow-right"></span>
+                    <em>Running for: @result.TimeElapsed</em>
+                }
+
+
+            </li>
+        }
+    </ul>
+
+
+}
+
+@code {
+
+    private TaskTimer? _primaryTask;
+    private IProgress<TaskEventArgs>? _progress;
+
+    private IList<TaskViewModel> _results = [];
+    private int _percentComplete = 0;
+
+    private Func<IProgress<TaskEventArgs>, Task>? _runTasksMethod;
+
+    // TaskTimer lifecycle
+    // --------------------------
+    // 1. Start
+    // 2. Duration Error?
+    // 3. Complete
+    // 4. Expiration Error?
+    // 5. Stop
+
+    // define a token for cancellation
+    CancellationTokenSource cancellationTokenSource = new CancellationTokenSource();
+
+    protected override void OnInitialized()
+    {
+        // the progress callback expects some return data (e.g. TaskEventArgs)
+        _progress = new Progress<TaskEventArgs>(OutputTaskStatus);
+    }
+
+    public void StartPrimaryTask(string taskName, string? startMessage = null, string? completeMessage = null, EventHandler<TaskEventArgs>? onCancelEvent = null)
+    {
+        _primaryTask = new TaskTimer(taskName, _progress)
+            {
+                StartMessage = startMessage,
+                CompleteMessage = completeMessage,
+            };
+
+        if (onCancelEvent != null)
+        {
+            _primaryTask.OnCancelEvent += onCancelEvent;
+        }
+
+        _percentComplete = 0;
+        _results.Clear();
+        _primaryTask!.Restart();
+
+        StateHasChanged();
+    }
+
+    public TaskTimer RegisterSubTask(string taskName, int? percentOfWork = null,
+        int? maxDurationInSeconds = null, string? maxDurationMessage = null,
+        int? expireInSeconds = null, string? expireMessage = null,
+        string? startMessage = null, string? completeMessage = null,
+        TaskTimer? parentTask = null, EventHandler<TaskEventArgs>? onCancelEvent = null)
+    {
+        parentTask ??= _primaryTask!;
+
+        var subtask = new TaskTimer(taskName, _progress, parentTask)
+            {
+                PercentOfWorkForParentTask = percentOfWork,
+                StartMessage = startMessage,
+                CompleteMessage = completeMessage,
+                MaxDurationInSeconds = maxDurationInSeconds,
+                MaxDurationMessage = maxDurationMessage,
+                ExpirationInSeconds = expireInSeconds,
+                ExpireMessage = expireMessage
+            };
+
+        if (onCancelEvent != null)
+        {
+            subtask.OnCancelEvent += onCancelEvent;
+        }
+
+        return subtask;
+    }
+
+    public void CompletePrimaryTask()
+    {
+        _primaryTask!.Complete();
+    }
+
+    public void CancelPrimaryTask()
+    {
+        _primaryTask!.Cancel();
+    }
+
+
+    private async Task CancelTask()
+    {
+        // runTasksMethod = RunBreakfastTasksAsync;
+
+        // results.Clear();
+
+        // globalTimer.Restart();
+
+        // await runTasksMethod();
+
+        // globalTimer.Stop();
+    }
+
+
+    public async Task SimulateDelay(int seconds, CancellationToken? ct = null)
+    {
+        if (ct == null) 
+        {
+            await Task.Delay(seconds * 1000);
+        } 
+        else 
+        {
+            await Task.Delay(seconds * 1000, ct.Value);
+        }
+    }
+
+    private void OutputTaskStatus(TaskEventArgs eventArgs)
+    {
+        var taskShown = new TaskViewModel
+            {
+                Timestamp = $"{DateTime.Now.ToString("hh:mm:ss:fff")}",
+                Message = eventArgs.Message,
+                TaskTimerStatus = eventArgs.Status,
+                TimeElapsed = eventArgs.TimeElapsed,
+                IsSubTask = eventArgs.IsSubTask
+            };
+
+        _results.Add(taskShown);
+
+        if (eventArgs.ProgressPercentage > 0)
+        {
+            // update the progress bar
+            _percentComplete = eventArgs.ProgressPercentage;
+        }
+
+        StateHasChanged();
+    }
+
+    public void OutputTaskStatus(string message, TaskTimerStatus status = TaskTimerStatus.Info)
+    {
+        var taskShown = new TaskViewModel
+            {
+                Timestamp = $"{DateTime.Now.ToString("hh:mm:ss:fff")}",
+                Message = message,
+                TaskTimerStatus = status,
+            };
+
+        _results.Add(taskShown);
+
+        StateHasChanged();
+    }
+
+}

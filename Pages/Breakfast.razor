@@ -1,0 +1,292 @@
+﻿@page "/"
+
+@using TimerDemo.Components
+@using TimerDemo.Utility
+
+<PageTitle>Breakfast Demo</PageTitle>
+
+<button @onclick="RunBreakfastTasksAsync">Run Tasks</button>
+
+<br />
+
+<button @onclick="CancelTask">Cancel Tasks</button>
+
+<hr />
+
+<br />
+
+<TaskReport @ref="_taskReport"  />
+
+@code {
+
+    // define a token for cancellation
+    CancellationTokenSource? _cts;
+
+    TaskReport? _taskReport;
+
+    protected override void OnInitialized()
+    {
+
+    }
+
+    private void CancelTask()
+    {
+        _cts?.Cancel();
+    }
+
+    private async Task RunBreakfastTasksAsync()
+    {
+        Action<int> action1 = (i) => 
+        { 
+            // do something with {i} 
+        };
+        Action<int> action2 = delegate (int i)
+        { 
+            // do something with {i} 
+        };
+
+        Func<int> func1 = () => { return 1; };
+        Func<int> func2 = delegate () { return 1; };    
+
+        // last func param is always the out
+        Func<int, int> func11 = (i) => { return i; };
+        Func<int, int> func22 = delegate (int i) { return i; };
+
+        // Action<TaskEventArgs>? outputAction = OutputTaskStatus;
+        // IProgress<TaskEventArgs> progress = new Progress<TaskEventArgs>(outputAction);
+
+        // NOTE - I don't think we can use this approach in Blazor (no sync context or something)
+        // Progress<TaskEventArgs> progress = new Progress<TaskEventArgs>();
+        // progress.ProgressChanged += OutputTaskStatus;
+
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+
+        try
+        {
+            _taskReport!.StartPrimaryTask("Breakfast", "Starting Breakfast", "Breakfast is ready");
+
+            List<Task> breakfastTasks = new List<Task>();
+
+            breakfastTasks.Add(MakeCoffeeTaskAsync(_cts?.Token));
+            breakfastTasks.Add(ToastBreadTaskAsync(2, true, true, _cts?.Token));
+            breakfastTasks.Add(MakeEggsTaskAsync(2, _cts?.Token));
+            breakfastTasks.Add(FryBaconTaskAsync(3, _cts?.Token));
+            breakfastTasks.Add(PourJuiceTaskAsync(_cts?.Token));
+
+            await Task.WhenAll(breakfastTasks);
+
+            _taskReport!.CompletePrimaryTask();
+        }
+        catch (OperationCanceledException ex)
+        {
+            _taskReport!.OutputTaskStatus("Breakfast was cancelled", TaskEventArgs.TaskTimerStatus.Alert);
+
+            _taskReport!.CancelPrimaryTask();
+
+            // TODO: clean up!
+        }
+
+
+    }
+
+    private async Task MakeCoffeeTaskAsync(CancellationToken? ct = null)
+    {
+        var makeCoffeeTaskTimer = _taskReport!.RegisterSubTask("MakeCoffee", percentOfWork: 20,
+            startMessage: "Making coffee", completeMessage: "Coffee is ready",
+            maxDurationInSeconds: 5, maxDurationMessage: "Coffee is burnt", expireInSeconds: 10, expireMessage: "Coffee is cold");
+        
+        makeCoffeeTaskTimer.OnCancelEvent += (s, e) =>
+        {
+            if (e.HasStarted)
+            {
+                _taskReport!.OutputTaskStatus("Turning off coffee pot", TaskEventArgs.TaskTimerStatus.Info);
+            }
+        };
+
+
+        makeCoffeeTaskTimer.Start();
+        await _taskReport.SimulateDelay(4, ct); // Simulate async work
+        makeCoffeeTaskTimer.Complete();
+    }
+
+
+    private async Task MakeEggsTaskAsync(int howMany, CancellationToken? ct = null)
+    {
+        var makeEggsTaskTimer = _taskReport!.RegisterSubTask("MakeEggs", percentOfWork: 25,
+            startMessage: "Making eggs", completeMessage: "Putting eggs on the plate");
+
+        makeEggsTaskTimer.OnCancelEvent += (s, e) =>
+        {
+            if (e.HasStarted)
+            {
+                _taskReport!.OutputTaskStatus("Turning off frying pan", TaskEventArgs.TaskTimerStatus.Info);
+            }
+        };
+
+        makeEggsTaskTimer.Start();
+
+        var warmPanTaskTimer = _taskReport!.RegisterSubTask("WarmPan", percentOfWork: 50,
+            startMessage: "Warming the egg pan...", completeMessage: "Pan is hot and ready",
+            parentTask: makeEggsTaskTimer);
+
+
+        warmPanTaskTimer.Start();
+        await _taskReport.SimulateDelay(4, ct); // Simulate async work
+        warmPanTaskTimer.Complete();
+
+        var fryEggsTaskTimer = _taskReport!.RegisterSubTask("FryEggs", percentOfWork: 50,
+            startMessage: $"cracking {howMany} eggs", completeMessage: "Eggs are cooked",
+            maxDurationInSeconds: 3, maxDurationMessage: "Eggs are burnt", expireInSeconds: 6, expireMessage: "Eggs are cold",
+            parentTask: makeEggsTaskTimer);
+
+        fryEggsTaskTimer.Start();
+        await _taskReport.SimulateDelay(2, ct); // Simulate async work
+        fryEggsTaskTimer.Complete();
+
+        makeEggsTaskTimer.Complete();
+    }
+
+    private async Task PourJuiceTaskAsync(CancellationToken? ct = null)
+    {
+        var pourJuiceTaskTimer = _taskReport!.RegisterSubTask("PourJuice", percentOfWork: 10,
+            startMessage: "Pouring juice", completeMessage: "Cup is full",
+            maxDurationInSeconds: 2, maxDurationMessage: "Cup is overflowing", expireInSeconds: 15, expireMessage: "Juice is no longer fresh");
+
+        pourJuiceTaskTimer.Start();
+        await _taskReport.SimulateDelay(1, ct); // Simulate async work
+        pourJuiceTaskTimer.Complete();
+    }
+
+    private async Task ApplyJamTaskAsync(TaskTimer toastBreadTask, int slice, int workPercent, CancellationToken? ct = null)
+    {
+        var applyJamTaskTimer = _taskReport!.RegisterSubTask("ApplyJam", percentOfWork: workPercent,
+            startMessage: $"Putting jam on the toast #{slice}", completeMessage: $"Jam is on the toast #{slice}",
+            parentTask: toastBreadTask);
+
+        applyJamTaskTimer.Start();
+        await _taskReport.SimulateDelay(1, ct); // Simulate async work
+        applyJamTaskTimer.Complete();
+    }
+
+    private async Task ApplyButterTaskAsync(TaskTimer toastBreadTask, int slice, int workPercent, CancellationToken? ct = null)
+    {
+        var applyButterTaskTimer = _taskReport!.RegisterSubTask("ApplyButter", percentOfWork: workPercent,
+            startMessage: $"Putting butter on the toast #{slice}", completeMessage: $"Butter is on the toast #{slice}",
+            parentTask: toastBreadTask);
+
+        applyButterTaskTimer.Start();
+        await _taskReport.SimulateDelay(1, ct); // Simulate async work
+        applyButterTaskTimer.Complete();
+    }
+
+    private async Task ToastBreadSliceTaskAsync(TaskTimer toastBreadTask, int slice, int workPercent, CancellationToken? ct = null)
+    {
+        var toastBreadSliceTaskTimer = _taskReport!.RegisterSubTask("ToastBreadSlice", percentOfWork: workPercent,
+            startMessage: $"Toasting bread #{slice}", completeMessage: "Toaster popped",
+            expireInSeconds: 10, expireMessage: $"Toast #{slice} is cold",
+            parentTask: toastBreadTask);
+
+        toastBreadSliceTaskTimer.Start();
+        await _taskReport.SimulateDelay(2, ct); // Simulate async work
+        toastBreadSliceTaskTimer.Complete();
+    }
+
+
+    private async Task ToastBreadTaskAsync(int slices, bool applyButter, bool applyJam, CancellationToken? ct = null)
+    {
+        var toastTaskTimer = _taskReport!.RegisterSubTask("ToastBread", percentOfWork: 20,
+            startMessage: "Toasting bread", completeMessage: "Toast is ready");
+
+        toastTaskTimer.Start();
+
+        var sliceEnumerable = Enumerable.Range(1, slices);
+
+        // run each task in parallel, with a max of 4 tasks running at once (maxDegreeOfParallelism) -> for each processor core
+        await Parallel.ForEachAsync(
+            sliceEnumerable,
+            new ParallelOptions { CancellationToken = ct.HasValue ? ct.Value : default, MaxDegreeOfParallelism = 4 },
+            async (sliceNumber, cancellationToken) =>
+        {
+            var workPercentForToast = (int)(100 / slices);
+            var workPercentForButter = 0;
+            var workPercentForJam = 0;
+
+            var updatedWorkPercent = workPercentForToast;
+
+            if (applyButter)
+            {
+                workPercentForButter = (workPercentForToast) / 10;
+
+                if (updatedWorkPercent > workPercentForButter)
+                {
+                    updatedWorkPercent -= workPercentForButter;
+                }
+            }
+
+            if (applyButter)
+            {
+                workPercentForJam = (workPercentForToast) / 10;
+
+                if (updatedWorkPercent > workPercentForJam)
+                {
+                    updatedWorkPercent -= workPercentForJam;
+                }
+            }
+
+            workPercentForToast = updatedWorkPercent;
+
+            await ToastBreadSliceTaskAsync(toastTaskTimer, sliceNumber, workPercentForToast, ct);
+
+            if (applyButter)
+            {
+                await ApplyButterTaskAsync(toastTaskTimer, sliceNumber, workPercentForButter, ct);
+            }
+
+            if (applyJam)
+            {
+                await ApplyJamTaskAsync(toastTaskTimer, sliceNumber, workPercentForJam, ct);
+            }
+        });
+
+        toastTaskTimer.Complete();
+    }
+
+    private async Task FryBaconTaskAsync(int slices, CancellationToken? ct = null)
+    {
+        var makeBaconTaskTimer = _taskReport!.RegisterSubTask("FryBacon", percentOfWork: 25,
+          startMessage: $"Cooking bacon {slices} slices", completeMessage: "Bacon is ready");
+
+        makeBaconTaskTimer.OnCancelEvent += (s, e) =>
+        {
+            if (e.HasStarted)
+            {
+                _taskReport!.OutputTaskStatus("Cleaning up uncooked bacon", TaskEventArgs.TaskTimerStatus.Info);
+            }
+        };
+
+        makeBaconTaskTimer.Start();
+
+        var sliceEnumerable = Enumerable.Range(1, slices);
+
+        await Parallel.ForEachAsync(
+            sliceEnumerable,
+            new ParallelOptions { CancellationToken = ct.HasValue ? ct.Value : default, MaxDegreeOfParallelism = 4 },
+            async (sliceNumber, cancellationToken) =>
+        {
+            var workPercent = (int)(100 / slices);
+
+            var fryBaconSliceTaskTimer = _taskReport!.RegisterSubTask("FryBaconSlice", percentOfWork: workPercent,
+                startMessage: $"Frying bacon #{sliceNumber}", completeMessage: $"Put bacon #{sliceNumber} on plate",
+                maxDurationInSeconds: 5, maxDurationMessage: $"Bacon {sliceNumber} is burnt", expireInSeconds: 10, expireMessage: $"Bacon  {sliceNumber} is cold",
+                parentTask: makeBaconTaskTimer);
+
+            fryBaconSliceTaskTimer.Start();
+            await _taskReport.SimulateDelay(2, ct); // Simulate async work
+            fryBaconSliceTaskTimer.Complete();
+        });
+
+        makeBaconTaskTimer.Complete();
+    }
+
+}
